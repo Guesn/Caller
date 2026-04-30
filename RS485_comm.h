@@ -8,28 +8,33 @@
 class RS485Comm {
 private:
   SoftwareSerial* serial;
-  uint8_t dirPin;
+  uint8_t dePin;
+  uint8_t rePin;
   uint8_t nodeId;
   
 public:
   // Constructeur
-  RS485Comm(uint8_t dir_pin, uint8_t node_id) {
-    dirPin = dir_pin;
+  RS485Comm(uint8_t de_pin, uint8_t re_pin, uint8_t node_id) {
+    dePin = de_pin;
+    rePin = re_pin;
     nodeId = node_id;
     serial = new SoftwareSerial(RS485_RX_PIN, RS485_TX_PIN);
   }
   
   // Initialisation
   void begin() {
-    pinMode(dirPin, OUTPUT);
-    digitalWrite(dirPin, LOW);  // Mode réception par défaut
+    pinMode(dePin, OUTPUT);
+    pinMode(rePin, OUTPUT);
+    digitalWrite(dePin, LOW);  // Mode réception par défaut
+    digitalWrite(rePin, LOW);  // Activer la réception
     serial->begin(RS485_BAUD_RATE);
   }
   
   // Envoyer des données
   void sendData(uint8_t targetId, uint8_t command, uint8_t value) {
     // Format: [START] [SOURCE] [TARGET] [COMMAND] [VALUE] [CHECKSUM]
-    digitalWrite(dirPin, HIGH);  // Mode transmission
+    digitalWrite(dePin, HIGH);  // Mode transmission
+    digitalWrite(rePin, HIGH);  // Désactiver la réception
     delay(10);  // Stabilisation
     
     uint8_t checksum = nodeId ^ targetId ^ command ^ value;
@@ -43,7 +48,8 @@ public:
     
     serial->flush();
     delay(10);  // Stabilisation
-    digitalWrite(dirPin, LOW);  // Mode réception
+    digitalWrite(dePin, LOW);  // Mode réception
+    digitalWrite(rePin, LOW);  // Activer la réception
   }
   
   // Recevoir des données
@@ -59,8 +65,8 @@ public:
         // Vérifier la checksum
         uint8_t calculatedChecksum = sourceId ^ targetId ^ command ^ value;
         
-        // Vérifier que c'est pour nous
-        if (targetId == nodeId && receivedChecksum == calculatedChecksum) {
+        // Vérifier que c'est pour nous ou broadcast
+        if ((targetId == nodeId || targetId == RS485_BROADCAST_ID) && receivedChecksum == calculatedChecksum) {
           return true;
         }
       }

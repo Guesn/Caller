@@ -38,23 +38,26 @@ Caller/
 
 | Pin   | Fonction | Type |
 |-------|----------|------|
-| A0    | Bouton   | INPUT_PULLUP |
+| D4    | Bouton   | INPUT_PULLUP |
 | D5    | Relais   | OUTPUT |
-| D8    | RX RS485 | SoftwareSerial |
-| D9    | TX RS485 | SoftwareSerial |
-| D10   | DIR RS485| OUTPUT |
+| D9    | RX RS485 | SoftwareSerial |
+| D6    | TX RS485 | SoftwareSerial |
+| D7    | DE RS485 | OUTPUT |
+| D8    | RE RS485 | OUTPUT |
 | D2    | ID Node  | INPUT_PULLUP |
 
 ### Wiring du MAX485
 
-**Arduino Nano → MAX485**
+**Arduino Pro Micro → MAX485**
 ```
-D8  (RX)  → RO  (Receiver Output)
-D9  (TX)  → DI  (Driver Input)
-D10 (DIR) → DE  (Driver Enable)
-D10 (DIR) → RE* (Receiver Enable, actif bas - optionnel)
+D9  (RX)  → RO  (Receiver Output)
+D6  (TX)  → DI  (Driver Input)
+D7  (DE)  → DE  (Driver Enable)
+D8  (RE)  → RE  (Receiver Enable, actif bas)
 GND       → GND
 ```
+
+Le signal du MAX485 peut ensuite être connecté à un module sans fil RT18A01 pour transmettre les données RS485 sans fil entre les stations.
 
 **Note importante sur DE/RE :**
 Sur la plupart des modules MAX485, DE et RE sont connectés ensemble et contrôlés par le même signal. Dans ce cas, connectez simplement D10 à DE (et RE s'il est accessible). Le code gère automatiquement la logique (HIGH = transmission, LOW = réception).

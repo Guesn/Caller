@@ -8,11 +8,12 @@
   - Appui long sur le bouton: Désactivation du relais LOCAL (cet Arduino uniquement)
   
   Pins:
-  - A0: Bouton d'entrée (INPUT_PULLUP, 0V = appuyé)
+  - D4: Bouton d'entrée (INPUT_PULLUP, GND = appuyé)
   - D5: Relais de sortie
-  - D8: RX (du MAX485)
-  - D9: TX (du MAX485)
-  - D10: Direction (MAX485 DE/RE)
+  - D9: RX (RO du MAX485)
+  - D6: TX (DI du MAX485)
+  - D7: DE (Driver Enable du MAX485)
+  - D8: RE (Receiver Enable du MAX485)
   - D2: Détection d'ID (HIGH = ID 2, LOW = ID 1)
 */
 
@@ -24,9 +25,12 @@
 #define CMD_RELAY_OFF 0x02
 
 // Configuration du bouton
-#define BUTTON_PIN A0
+#define BUTTON_PIN 4
 #define LONG_PRESS_DURATION 1000  // Durée pour un appui long (ms)
 #define DEBOUNCE_DELAY 50         // Délai de debounce (ms)
+
+// Pin de détection d'ID
+#define ID_PIN 2                  // D2: HIGH = ID 2, LOW = ID 1
 
 // Variables globales
 RS485Comm* rs485 = nullptr;
@@ -42,28 +46,26 @@ volatile bool longPressHandled = false;
 void setup() {
   // Initialisation des pins
   pinMode(BUTTON_PIN, INPUT_PULLUP);
+  pinMode(ID_PIN, INPUT_PULLUP);
   pinMode(OUTPUT_PIN, OUTPUT);
   digitalWrite(OUTPUT_PIN, LOW);
   relayState = false;
   
-  // Déterminer l'ID du nœud via le pin D2
-  pinMode(2, INPUT_PULLUP);
-  
   Serial.begin(9600);
   delay(500);
   
-  // Déterminer l'ID basé sur le pin D2
-  int pinValue = digitalRead(2);
-  if (pinValue == LOW) {
-    myNodeId = NANO_ID_1;
-    otherNodeId = NANO_ID_2;
-  } else {
+  // Détection de l'ID via la pin D2
+  // D2 = HIGH → ID 2, D2 = LOW/GND → ID 1
+  if (digitalRead(ID_PIN) == HIGH) {
     myNodeId = NANO_ID_2;
     otherNodeId = NANO_ID_1;
+  } else {
+    myNodeId = NANO_ID_1;
+    otherNodeId = NANO_ID_2;
   }
   
   // Initialisation de la communication RS485
-  rs485 = new RS485Comm(RS485_DIR_PIN, myNodeId);
+  rs485 = new RS485Comm(RS485_DE_PIN, RS485_RE_PIN, myNodeId);
   rs485->begin();
   
   Serial.print("Nœud ");
@@ -163,12 +165,26 @@ void handleCommand(uint8_t command, uint8_t value) {
 }
 
 /**
+ * Clignoter une LED de confirmation
+ */
+void blinkConfirmation(uint8_t times, uint16_t onTime = 100, uint16_t offTime = 100) {
+  for (uint8_t i = 0; i < times; ++i) {
+    digitalWrite(OUTPUT_PIN, HIGH);
+    delay(onTime);
+    digitalWrite(OUTPUT_PIN, LOW);
+    if (i < times - 1) {
+      delay(offTime);
+    }
+  }
+}
+
+/**
  * Envoyer une commande en broadcast à tous les autres Arduinos
  */
 void broadcastCommand(uint8_t command, uint8_t value) {
-  // Exécuter la commande localement d'abord
-  handleCommand(command, value);
-  
   // Envoyer à l'autre nœud
   rs485->sendData(otherNodeId, command, value);
+  
+  // Confirmer l'envoi par un clignotement, sans activer le relais local
+  blinkConfirmation(3);
 }
